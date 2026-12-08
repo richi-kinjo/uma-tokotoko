@@ -288,7 +288,7 @@ table.rk tr.me td{font-weight:800;color:var(--accent)}
 <tr><td>転倒</td><td>1番人気 <span class="pct">9%</span>、2番人気 <span class="pct">7%</span>、3番人気 <span class="pct">5%</span>、それ以外 <span class="pct">2%</span>。少し止まって、起き上がったあとは少しだけ遅くなる</td></tr>
 <tr><td>覚醒</td><td>1レースで約 <span class="pct">28%</span> の確率で起きて、覚醒するのは<b>1頭だけ</b>。レースの6割地点で後ろ半分にいる馬が選ばれやすい（前半分の<b>5倍</b>）。炎をまとってスピード約1.3倍、スタミナ切れもなくなる</td></tr>
 <tr><td>二足歩行</td><td>「ニソクホコウ」が出走するのは約 <span class="pct">25%</span>。レースの4割地点で<b>最下位</b>だと <span class="pct">2.5%</span> の確率で立ち上がって二足歩行に。覚醒よりも速く走って、<b>必ず3着以内</b>に入る</td></tr>
-<tr><td>チップのリセット</td><td>ソロモードだけ。毎日0時と12時に、手持ちが<b>5000未満</b>なら10000に戻る</td></tr></table>
+<tr><td>チップの回復</td><td>ソロモードだけ。手持ちが<b>10000未満</b>のとき、<b>3分ごとに100チップ</b>回復する（1時間で2000、0からだと5時間で満タン）。10000で回復は止まる。馬券で10000を超えたぶんはそのまま持っていられて、10000を切るとまた回復が始まる。サイトを閉じている間も回復するよ</td></tr></table>
 <h3 id="g-tip">賭け方のオススメ</h3>
 <ul><li>はじめてなら<b>単勝か複勝</b>。迷ったら複勝で、当てる感覚をつかもう</li>
 <li>1番人気でも転倒することがあるから、単勝だけに全部賭けるのはちょっと危ない</li>
@@ -317,7 +317,6 @@ const normKey=s=>s.normalize('NFKC').toLowerCase();
 const hex=b=>[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('');
 async function sha(s){return hex(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s)));}
 function jst(){return new Date(now2()+9*3600e3);}
-function slotId(){const d=jst();return d.getUTCFullYear()+'-'+(d.getUTCMonth()+1)+'-'+d.getUTCDate()+(d.getUTCHours()<12?'a':'p');}
 
 /* ---------- Firebase ---------- */
 const fbApp=initializeApp({apiKey:"AIzaSyArBOcMadNkZHkIrDP4jUqP7C2FneIgixU",authDomain:"uma-tokotoko.firebaseapp.com",databaseURL:"https://uma-tokotoko-default-rtdb.asia-southeast1.firebasedatabase.app",projectId:"uma-tokotoko",storageBucket:"uma-tokotoko.firebasestorage.app",messagingSenderId:"955152569145",appId:"1:955152569145:web:a66f9cd8f0b8e125f60ee8"});
@@ -367,10 +366,10 @@ let unsubs=[],rankList=[];
 function detach(){unsubs.forEach(f=>{try{f();}catch(e){}});unsubs=[];}
 onAuthStateChanged(auth,u=>{window.__umaReady=1;detach();unwatchRoom();curRoom=null;roomPwPlain='';
 if(!u){me=null;raceCtx=null;soloT=[];$('who').hidden=true;$('gloss').hidden=true;$('aGo').disabled=false;if($('aMsg').textContent==='サーバーに接続中…')$('aMsg').textContent='';show('v-auth');return;}
-const uid=u.uid;let got=false;me={key:uid,name:'',chips:0,lastSlot:'',hist:[],stats:null};
+const uid=u.uid;let got=false;me={key:uid,name:'',chips:0,regenAt:0,hist:[],stats:null};
 unsubs.push(onValue(ref(db,'users/'+uid),s=>{const v=s.val();
-if(!v||typeof v.chips!=='number'){const k=emailName(u.email||''),name=pendingName&&normKey(pendingName)===k?pendingName:k;set(ref(db,'users/'+uid),{name,chips:10000,lastSlot:slotId(),created:now2()}).catch(err=>{msg($('aMsg'),fbErr(err));});return;}
-me.name=v.name;me.chips=v.chips;me.lastSlot=v.lastSlot||'';
+if(!v||typeof v.chips!=='number'){const k=emailName(u.email||''),name=pendingName&&normKey(pendingName)===k?pendingName:k;set(ref(db,'users/'+uid),{name,chips:10000,created:now2()}).catch(err=>{msg($('aMsg'),fbErr(err));});return;}
+me.name=v.name;me.chips=v.chips;me.regenAt=typeof v.regenAt==='number'?v.regenAt:0;
 if(!got){got=true;pendingName=null;afterLogin();}else onMeChange();},err=>{msg($('aMsg'),fbErr(err));}));
 unsubs.push(onValue(ref(db,'priv/'+uid),s=>{const v=s.val()||{};me.hist=Array.isArray(v.hist)?v.hist.filter(Boolean):[];me.stats=v.stats||null;if(!$('v-my').hidden)myPage();},warn));
 unsubs.push(onValue(query(ref(db,'users'),orderByChild('chips'),limitToLast(10)),s=>{const a=[];s.forEach(c=>{const v=c.val();a.push({key:c.key,name:v.name,chips:v.chips});});rankList=a.reverse();if(me&&!$('v-home').hidden)renderRank();},warn));});
@@ -383,15 +382,21 @@ $('logout').onclick=()=>{if(curRoom)LS.set('uma.room.'+me.key,{id:curRoom,pw:roo
 /* ---------- ホーム ---------- */
 function refreshMe(){}
 function head(mode,chips){if(!me||!$('v-auth').hidden)return;$('who').hidden=false;$('whoMode').textContent=mode;$('whoName').textContent=me.name;$('whoChips').textContent=nf(chips)+' チップ';}
-function checkReset(){if(!me||!me.name)return false;const s=slotId();if(me.lastSlot===s)return false;const did=me.chips<5000,upd={lastSlot:s};if(did){upd.chips=10000;me.chips=10000;}me.lastSlot=s;update(ref(db,'users/'+me.key),upd).catch(warn);return did;}
-function resetInfo(){const d=jst(),am=d.getUTCHours()<12,mins=am?(12*60-(d.getUTCHours()*60+d.getUTCMinutes())):(24*60-(d.getUTCHours()*60+d.getUTCMinutes()));const p2=n=>String(n).padStart(2,'0');return{at:am?'今日の12:00':'明日の0:00',short:am?'12:00':'0:00',left:p2(Math.floor(mins/60))+':'+p2(mins%60)};}
-function updReset(){if(!me)return;const r=resetInfo(),low=me.chips<5000;$('hReset').innerHTML='次のリセット判定：'+r.at+'　<b style="font-size:17px">残り '+r.left+'</b><br>5000未満なら10000に戻る'+(low?'　<b>→ 次で10000に戻るよ</b>':'');
-const rr=$('raceReset');if(raceCtx==='solo'){rr.hidden=false;rr.textContent='次のチップリセット '+r.short+'（残り '+r.left+'）'+(low?'　次で10000に戻るよ':'');}else rr.hidden=true;}
-setInterval(()=>{if(!me||!me.name)return;if(checkReset()){if(raceOn&&raceCtx==='solo'){showChips();bMsg='チップが5000未満だったので、10000にリセットしたよ';renderBet();}else if(!$('v-home').hidden)home();}updReset();},20000);
+const FULL=10000,STEP=100,TICK=180000;
+function regen(){if(!me||!me.name)return;const now=now2();
+if(me.chips>=FULL){if(me.regenAt){me.regenAt=0;update(ref(db,'users/'+me.key),{regenAt:null}).catch(warn);}return;}
+if(!me.regenAt||me.regenAt>now+60000){me.regenAt=now;update(ref(db,'users/'+me.key),{regenAt:now}).catch(warn);return;}
+const n=Math.floor((now-me.regenAt)/TICK);if(n<=0)return;const add=Math.min(n*STEP,FULL-me.chips),nc=me.chips+add,ra=nc>=FULL?0:me.regenAt+n*TICK;
+me.chips=nc;me.regenAt=ra;update(ref(db,'users/'+me.key),{chips:increment(add),regenAt:ra||null}).catch(warn);onMeChange();}
+function regenInfo(){if(!me||me.chips>=FULL)return null;const now=now2(),base=me.regenAt||now,next=Math.max(0,base+TICK-now),steps=Math.ceil((FULL-me.chips)/STEP),full=(steps-1)*TICK+next,p2=n=>String(n).padStart(2,'0'),fm=Math.ceil(full/60000);
+return{next:Math.floor(next/60000)+':'+p2(Math.floor(next/1000)%60),full:(fm>=60?Math.floor(fm/60)+'時間':'')+(fm%60)+'分'};}
+function updReset(){if(!me)return;const r=regenInfo();$('hReset').innerHTML=r?'満タン（10000）まで あと <b style="font-size:17px">'+r.full+'</b><br>次の+100まで あと <b style="font-size:17px;font-variant-numeric:tabular-nums">'+r.next+'</b>':'<b style="font-size:17px">MAX</b>　10000以上なので、回復はお休み中';
+const rr=$('raceReset');if(raceCtx==='solo'){rr.hidden=false;rr.textContent=r?'満タンまで あと '+r.full+'　次の+100まで あと '+r.next:'MAX（10000以上）';}else rr.hidden=true;}
+setInterval(()=>{if(!me||!me.name)return;regen();updReset();},1000);
 function renderRank(){const tb=$('rank');tb.textContent='';if(!rankList.length){const tr=document.createElement('tr'),td=document.createElement('td');td.textContent='読み込み中…';tr.appendChild(td);tb.appendChild(tr);return;}
 rankList.forEach((a,i)=>{const tr=document.createElement('tr');if(a.key===me.key)tr.className='me';[String(i+1)+'位',a.name,nf(a.chips)].forEach((t,j)=>{const td=document.createElement('td');td.textContent=t;if(j===2)td.className='n';tr.appendChild(td);});tb.appendChild(tr);});}
 function home(){if(!me)return;$('hMsg').textContent='';
-if(checkReset())$('hMsg').textContent='チップが5000未満だったので、10000にリセットしたよ';
+regen();
 $('hName').textContent=me.name+' さん';$('hChips').textContent=nf(me.chips);
 updReset();renderRank();
 show('v-home');head('ホーム',me.chips);}

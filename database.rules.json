@@ -10,6 +10,7 @@
         "chips": { ".validate": "newData.isNumber()" },
         "lastSlot": { ".validate": "newData.isString() && newData.val().length <= 20" },
         "created": { ".validate": "newData.isNumber()" },
+        "regenAt": { ".validate": "newData.isNumber()" },
         "$other": { ".validate": false }
       }
     },
