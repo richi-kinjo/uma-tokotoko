@@ -199,7 +199,7 @@ table.rk tr.me td{font-weight:800;color:var(--accent)}
 <section id="v-race" hidden>
 <div class="bar"><button class="btn" id="raceBack">← 戻る</button><div style="text-align:right"><div class="hint" id="raceReset" style="margin:0 0 2px" hidden></div><span><span id="raceMode"></span>　手持ち <strong id="raceChips">0</strong> チップ</span></div></div>
 <style>.rlay{display:grid;grid-template-areas:"main" "bet" "card"}.rmain{grid-area:main;min-width:0}.rlay>#bet{grid-area:bet}.rlay>#card{grid-area:card}
-@media(min-width:1100px){#v-race{max-width:min(100%,calc((100vh - 230px) * 1.47 + 444px));margin-left:auto;margin-right:auto}.rlay{grid-template-columns:minmax(0,1fr) 420px;grid-template-areas:"main bet" "card bet";gap:0 24px;align-items:start}.rlay>#bet{position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto;margin-top:0!important}}</style>
+@media(min-width:1100px){#v-race{max-width:100%;margin-left:auto;margin-right:auto}.rlay{grid-template-columns:minmax(0,2fr) minmax(300px,1fr);grid-template-areas:"main bet" "card bet";gap:0 24px;align-items:start}.rlay>#bet{position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto;margin-top:0!important}}</style>
 <div class="rlay"><div class="rmain">
 <p class="hint" style="margin:0 0 8px">スタート前に「投票」で馬券を買ってね。スタートで締め切り、レースが終わると払い戻しだよ。</p>
 <p class="hint" id="roomNote" hidden style="font-weight:700;color:var(--ok);margin:0 0 8px"></p>
